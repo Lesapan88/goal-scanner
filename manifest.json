@@ -1,0 +1,10 @@
+{
+  "name": "Goal Scanner",
+  "short_name": "Goal Scanner",
+  "description": "Pravděpodobnost gólu v živých zápasech",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0c0f",
+  "theme_color": "#0a0c0f",
+  "orientation": "portrait"
+}

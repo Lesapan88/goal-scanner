@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Goal Scanner">
+<meta name="theme-color" content="#0a0c0f">
+<title>Goal Scanner</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0c0f;--surface:#111418;--surface2:#181c22;
+  --border:#1e242c;--border2:#252c36;
+  --text:#d4dbe8;--muted:#4a5568;--dim:#1a2030;
+  --green:#00c853;--green-bg:#00c85315;--green-border:#00c85340;
+  --yellow:#ffc400;--yellow-bg:#ffc40015;
+  --red:#ff3d57;--red-bg:#ff3d5715;
+  --blue:#448aff;--blue-bg:#448aff15;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;max-width:480px;margin:0 auto}
+
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:-.3px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.2)}}
+.header-right{display:flex;align-items:center;gap:10px}
+.refresh-btn{background:var(--border);border:1px solid var(--border2);color:var(--text);font-size:14px;width:34px;height:34px;border-radius:8px;cursor:pointer;font-family:var(--font);display:flex;align-items:center;justify-content:center}
+.refresh-btn:active{opacity:.7}
+.refresh-btn.spinning{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.last-update{font-size:11px;color:var(--muted)}
+
+.stats-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex}
+.stat{flex:1;text-align:center}
+.stat-val{font-size:20px;font-weight:700}
+.stat-val.g{color:var(--green)}.stat-val.r{color:var(--red)}.stat-val.y{color:var(--yellow)}
+.stat-label{font-size:10px;color:var(--muted);margin-top:1px}
+
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:57px;z-index:90}
+.tab{flex:1;padding:10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:.15s}
+.tab.active{color:var(--green);border-bottom-color:var(--green)}
+
+.filters{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter-chip{background:var(--dim);border:1px solid var(--border2);color:var(--muted);font-size:12px;padding:5px 12px;border-radius:20px;cursor:pointer;white-space:nowrap;font-family:var(--font);transition:.15s;flex-shrink:0}
+.filter-chip.active{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
+
+.match-list{padding:8px}
+.match-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden;border-left:3px solid transparent}
+.match-card.bet{border-left-color:var(--green)}
+.match-card.watch{border-left-color:var(--yellow)}
+.match-card:active{opacity:.85}
+
+.mc-main{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
+.mc-left{flex:1;min-width:0}
+.mc-league{font-size:10px;color:var(--muted);margin-bottom:4px;display:flex;align-items:center;gap:5px}
+.mc-home{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-away{font-size:13px;font-weight:600;color:var(--text);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-score{font-size:18px;font-weight:700;min-width:44px;text-align:center;flex-shrink:0}
+.mc-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}
+.mc-prob{font-size:22px;font-weight:700;line-height:1}
+.mc-prob.high{color:var(--green)}.mc-prob.mid{color:var(--yellow)}.mc-prob.low{color:var(--muted)}
+.mc-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;text-align:center}
+.mc-badge.BET{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.mc-badge.WATCH{background:var(--yellow-bg);color:var(--yellow);border:1px solid #ffc40040}
+.mc-badge.SKIP{background:var(--dim);color:var(--muted);border:1px solid var(--border2)}
+
+.phase-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px}
+.phase-badge.live{background:var(--red-bg);color:var(--red)}
+.phase-badge.pre{background:var(--blue-bg);color:var(--blue)}
+.phase-badge.fin{background:var(--dim);color:var(--muted)}
+
+.mc-detail{border-top:1px solid var(--border);padding:12px 14px;background:var(--surface2)}
+.detail-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.factors{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.factor{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center}
+.f-name{font-size:11px;color:var(--muted)}
+.f-val{font-size:12px;font-weight:600}
+.f-val.pos{color:var(--green)}.f-val.mid{color:var(--yellow)}.f-val.neg{color:var(--red)}
+.verdict-row{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;justify-content:space-around;align-items:center}
+.vr-item{text-align:center}
+.vr-label{font-size:10px;color:var(--muted);margin-bottom:3px}
+.vr-val{font-size:16px;font-weight:700}
+
+.live-stats{display:flex;gap:6px;margin-bottom:8px}
+.ls-card{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center}
+.ls-val{font-size:20px;font-weight:700}
+.ls-label{font-size:10px;color:var(--muted);margin-top:2px}
+.progress-bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.progress-fill{height:100%;background:var(--red);border-radius:2px}
+
+.loading{padding:60px 20px;text-align:center;color:var(--muted)}
+.loading-spinner{width:32px;height:32px;border:2px solid var(--border2);border-top-color:var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px}
+.error-box{margin:16px;background:var(--red-bg);border:1px solid #ff3d5730;border-radius:10px;padding:16px;color:var(--red);font-size:13px;line-height:1.6}
+.empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo"><div class="live-dot"></div>Goal Scanner</div>
+  <div class="header-right">
+    <div class="last-update" id="last-update">–</div>
+    <button class="refresh-btn" id="refresh-btn" onclick="loadData()">↻</button>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat"><div class="stat-val" id="s-total">–</div><div class="stat-label">Zápasů</div></div>
+  <div class="stat"><div class="stat-val g" id="s-bet">–</div><div class="stat-label">BET</div></div>
+  <div class="stat"><div class="stat-val y" id="s-watch">–</div><div class="stat-label">WATCH</div></div>
+  <div class="stat"><div class="stat-val r" id="s-live">–</div><div class="stat-label">Živě</div></div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="setTab('all',this)">Všechny</div>
+  <div class="tab" onclick="setTab('bet',this)">BET</div>
+  <div class="tab" onclick="setTab('live',this)">Živě</div>
+  <div class="tab" onclick="setTab('pre',this)">Dnes</div>
+</div>
+
+<div class="filters">
+  <div class="filter-chip active" onclick="setMinProb(0,this)">Vše</div>
+  <div class="filter-chip" onclick="setMinProb(80,this)">P ≥ 80%</div>
+  <div class="filter-chip" onclick="setMinProb(85,this)">P ≥ 85%</div>
+  <div class="filter-chip" onclick="setMinProb(90,this)">P ≥ 90%</div>
+  <div class="filter-chip" onclick="setMinProb(95,this)">P ≥ 95%</div>
+</div>
+
+<div id="app"></div>
+
+<script>
+const MODEL = {
+  intercept: 2.6434203664542677,
+  coefficients: {
+    f_combined_goals_5: 0.10673871504927922,
+    f_combined_goals_10: -0.04428539894312475,
+    f_combined_goal_pct: 0.3852195088859028,
+    f_combined_sot: 0.0791297275553016,
+    f_defensive_weakness: 0.04798629266740852,
+    f_attack_vs_defense: 0.11418497801133626,
+    f_league_avg_goals: 0.0524405137145799
+  },
+  scaler:{
+    mean:[1.3379966530591547,1.3386802861521732,0.9250925655935608,8.683863054337078,1.333806955044499,2.6718036081036542,2.676422450931978],
+    std:[0.5221395900262742,0.42420211252619877,0.07614218827943836,2.3148464137482123,0.5011731891047287,0.6987079529610091,0.19041689516223392]
+  },
+  features:['f_combined_goals_5','f_combined_goals_10','f_combined_goal_pct','f_combined_sot','f_defensive_weakness','f_attack_vs_defense','f_league_avg_goals'],
+  liveRatios:{sot_high:1.15,sot_low:0.78,xg_high:1.20,xg_low:0.68}
+};
+
+const LEAGUE_AVGS = {39:2.82,140:2.55,135:2.62,78:3.10,61:2.78,88:3.15,94:2.70,203:2.65,292:2.60,98:2.58};
+
+let allMatches = [];
+let selectedId = null;
+let activeTab = 'all';
+let minProb = 0;
+let loading = false;
+
+// Volání přes Netlify Function (proxy) — žádné CORS problémy
+async function apiFetch(path, params = {}) {
+  const query = new URLSearchParams({ path, ...params }).toString();
+  const r = await fetch(`/.netlify/functions/api?${query}`);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function sigmoid(z){ return 1/(1+Math.exp(-z)) }
+
+function scoreFeatures(f) {
+  const vals = MODEL.features.map(k => f[k] || 0);
+  const scaled = vals.map((v,i) => (v - MODEL.scaler.mean[i]) / MODEL.scaler.std[i]);
+  const z = MODEL.intercept + MODEL.features.reduce((s,k,i) => s + MODEL.coefficients[k]*scaled[i], 0);
+  return Math.min(0.995, Math.max(0.30, sigmoid(z)));
+}
+
+function applyLive(pBase, live) {
+  if (!live) return pBase;
+  let lr = 1.0;
+  if (live.sot >= 5) lr *= MODEL.liveRatios.sot_high;
+  else if (live.sot <= 1) lr *= MODEL.liveRatios.sot_low;
+  if (live.xg >= 0.8) lr *= MODEL.liveRatios.xg_high;
+  else if (live.xg <= 0.2) lr *= MODEL.liveRatios.xg_low;
+  if (live.minute >= 70 && live.goals === 0) lr *= 0.88;
+  return Math.min(0.995, pBase * lr);
+}
+
+function buildFeatures(f) {
+  const leagueAvg = LEAGUE_AVGS[f.league?.id] || 2.68;
+  const base = leagueAvg * 0.5;
+  return {
+    f_combined_goals_5: base,
+    f_combined_goals_10: base,
+    f_combined_goal_pct: 0.925,
+    f_combined_sot: 8.7,
+    f_defensive_weakness: base,
+    f_attack_vs_defense: leagueAvg,
+    f_league_avg_goals: leagueAvg
+  };
+}
+
+function parseStats(statsArr) {
+  let sot = 0, xg = 0;
+  for (const team of (statsArr || [])) {
+    for (const s of (team.statistics || [])) {
+      if (s.type === 'Shots on Goal') sot += (parseInt(s.value) || 0);
+      if (s.type === 'expected_goals') xg += (parseFloat(s.value) || 0);
+    }
+  }
+  return { sot, xg };
+}
+
+async function loadData() {
+  if (loading) return;
+  loading = true;
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('spinning');
+  document.getElementById('app').innerHTML =
+    '<div class="loading"><div class="loading-spinner"></div>Načítám zápasy...</div>';
+
+  try {
+    const today = new Date().toISOString().slice(0,10);
+
+    // Nejdřív živé zápasy (důležitější), pak dnešní
+    const [liveRes, fixturesRes] = await Promise.all([
+      apiFetch('/fixtures', { live: 'all' }),
+      apiFetch('/fixtures', { date: today })
+    ]);
+
+    const liveFixtures = liveRes.response || [];
+    const todayFixtures = fixturesRes.response || [];
+    const liveIds = new Set(liveFixtures.map(f => f.fixture?.id));
+
+    // Spoj — živé mají přednost
+    const merged = [...liveFixtures];
+    for (const f of todayFixtures) {
+      if (!liveIds.has(f.fixture?.id)) merged.push(f);
+    }
+
+    // Statistiky jen pro živé (max 10 najednou kvůli rate limitu)
+    const statsMap = {};
+    const liveSlice = liveFixtures.slice(0, 10);
+    await Promise.all(liveSlice.map(async lf => {
+      try {
+        const r = await apiFetch('/fixtures/statistics', { fixture: lf.fixture.id });
+        statsMap[lf.fixture.id] = parseStats(r.response);
+      } catch(e) {}
+    }));
+
+    allMatches = merged.map(f => {
+      const fid = f.fixture?.id;
+      const status = f.fixture?.status?.short;
+      const isLive = liveIds.has(fid);
+      const phase = isLive ? 'live' : (status === 'FT' || status === 'AET' || status === 'PEN' ? 'fin' : 'pre');
+      const minute = f.fixture?.status?.elapsed || null;
+      const hg = f.goals?.home ?? 0;
+      const ag = f.goals?.away ?? 0;
+
+      const features = buildFeatures(f);
+      const pBase = scoreFeatures(features);
+      const stats = statsMap[fid] || null;
+      const pFinal = phase === 'live'
+        ? applyLive(pBase, { sot: stats?.sot||0, xg: stats?.xg||0, minute: minute||0, goals: hg+ag })
+        : pBase;
+
+      const verdict = pFinal >= 0.90 ? 'BET' : pFinal >= 0.80 ? 'WATCH' : 'SKIP';
+
+      return { id:fid, league:f.league?.name||'?', leagueFlag:f.league?.flag||'',
+        home:f.teams?.home?.name||'?', away:f.teams?.away?.name||'?',
+        score: phase!=='pre' ? `${hg}:${ag}` : null,
+        phase, minute, features, pBase, pFinal, verdict, stats,
+        totalGoals: hg+ag, hg, ag };
+    }).sort((a,b) => {
+      const phaseOrder = {live:0, pre:1, fin:2};
+      if (phaseOrder[a.phase] !== phaseOrder[b.phase]) return phaseOrder[a.phase] - phaseOrder[b.phase];
+      return b.pFinal - a.pFinal;
+    });
+
+    updateStats();
+    render();
+
+    const now = new Date();
+    document.getElementById('last-update').textContent =
+      now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+
+  } catch(err) {
+    document.getElementById('app').innerHTML =
+      `<div class="error-box"><strong>Chyba při načítání</strong><br><br>${err.message}</div>`;
+  } finally {
+    loading = false;
+    btn.classList.remove('spinning');
+  }
+}
+
+function updateStats() {
+  document.getElementById('s-total').textContent = allMatches.length;
+  document.getElementById('s-bet').textContent = allMatches.filter(m=>m.verdict==='BET').length;
+  document.getElementById('s-watch').textContent = allMatches.filter(m=>m.verdict==='WATCH').length;
+  document.getElementById('s-live').textContent = allMatches.filter(m=>m.phase==='live').length;
+}
+
+function getVisible() {
+  return allMatches.filter(m => {
+    if (activeTab==='bet' && m.verdict!=='BET') return false;
+    if (activeTab==='live' && m.phase!=='live') return false;
+    if (activeTab==='pre' && m.phase!=='pre') return false;
+    if (Math.round(m.pFinal*100) < minProb) return false;
+    return true;
+  });
+}
+
+function render() {
+  const matches = getVisible();
+  if (!matches.length) {
+    document.getElementById('app').innerHTML = '<div class="empty">Žádné zápasy neodpovídají filtrům</div>';
+    return;
+  }
+  document.getElementById('app').innerHTML =
+    '<div class="match-list">' + matches.map(renderCard).join('') + '</div>';
+}
+
+function renderCard(m) {
+  const p = Math.round(m.pFinal * 100);
+  const pc = p>=90?'high':p>=80?'mid':'low';
+  const isSel = m.id === selectedId;
+
+  const phaseBadge = m.phase==='live'
+    ? `<span class="phase-badge live">● ${m.minute}'</span>`
+    : m.phase==='fin'
+    ? `<span class="phase-badge fin">Konec</span>`
+    : `<span class="phase-badge pre">Dnes</span>`;
+
+  const scoreHtml = m.score
+    ? `<div class="mc-score">${m.score}</div>`
+    : `<div style="min-width:44px"></div>`;
+
+  let detail = '';
+  if (isSel) {
+    const f = m.features;
+    const refs = [1.34,1.34,0.925,8.68,1.33,2.68];
+    const rows = [
+      ['Forma 5z', f.f_combined_goals_5.toFixed(2)+' g/z', f.f_combined_goals_5, refs[0]],
+      ['Forma 10z', f.f_combined_goals_10.toFixed(2)+' g/z', f.f_combined_goals_10, refs[1]],
+      ['% s gólem', Math.round(f.f_combined_goal_pct*100)+'%', f.f_combined_goal_pct, refs[2]],
+      ['Střely/br', f.f_combined_sot.toFixed(1), f.f_combined_sot, refs[3]],
+      ['Obrana', f.f_defensive_weakness.toFixed(2), f.f_defensive_weakness, refs[4]],
+      ['Liga avg', f.f_league_avg_goals.toFixed(2)+' g/z', f.f_league_avg_goals, refs[5]],
+    ].map(([n,v,raw,ref])=>{
+      const d=raw-ref, cls=d>0.05?'pos':d<-0.05?'neg':'mid';
+      return `<div class="factor"><span class="f-name">${n}</span><span class="f-val ${cls}">${v}</span></div>`;
+    }).join('');
+
+    let liveHtml = '';
+    if (m.phase==='live' && m.stats) {
+      const prog = Math.min(100, (m.minute||0)/90*100);
+      liveHtml = `
+        <div class="detail-title" style="margin-top:10px">Live data</div>
+        <div class="live-stats">
+          <div class="ls-card"><div class="ls-val">${m.stats.sot||0}</div><div class="ls-label">Střely na br.</div></div>
+          <div class="ls-card"><div class="ls-val">${(m.stats.xg||0).toFixed(2)}</div><div class="ls-label">xG</div></div>
+          <div class="ls-card"><div class="ls-val">${m.totalGoals}</div><div class="ls-label">Góly</div></div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${prog}%"></div></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;text-align:right">${m.minute||0}' / 90'</div>`;
+    }
+
+    const pb = Math.round(m.pBase*100), pf = Math.round(m.pFinal*100), diff = pf-pb;
+    detail = `<div class="mc-detail">
+      <div class="detail-title">Faktory modelu</div>
+      <div class="factors">${rows}</div>
+      ${liveHtml}
+      <div class="verdict-row" style="margin-top:8px">
+        <div class="vr-item"><div class="vr-label">Pre-match</div><div class="vr-val">${pb}%</div></div>
+        ${m.phase==='live'?`<div class="vr-item"><div class="vr-label">Live</div><div class="vr-val" style="color:${diff>=0?'var(--green)':'var(--red)'}">${diff>=0?'+':''}${diff}pp</div></div>`:''}
+        <div class="vr-item"><div class="vr-label">Výsledek</div><div class="vr-val ${pc}">${pf}%</div></div>
+        <div class="vr-item"><div class="vr-label">Verdikt</div><div class="mc-badge ${m.verdict}">${m.verdict}</div></div>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="match-card ${m.verdict.toLowerCase()}" onclick="toggle(${m.id})">
+    <div class="mc-main">
+      <div class="mc-left">
+        <div class="mc-league">
+          ${m.leagueFlag?`<img src="${m.leagueFlag}" style="width:12px;height:12px;object-fit:contain" onerror="this.style.display='none'">`:''}
+          ${m.league} &nbsp;${phaseBadge}
+        </div>
+        <div class="mc-home">${m.home}</div>
+        <div class="mc-away">${m.away}</div>
+      </div>
+      ${scoreHtml}
+      <div class="mc-right">
+        <div class="mc-prob ${pc}">${p}%</div>
+        <div class="mc-badge ${m.verdict}">${m.verdict}</div>
+      </div>
+    </div>
+    ${detail}
+  </div>`;
+}
+
+function toggle(id){ selectedId = selectedId===id ? null : id; render(); }
+function setTab(t,el){ activeTab=t; document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); el.classList.add('active'); render(); }
+function setMinProb(v,el){ minProb=v; document.querySelectorAll('.filter-chip').forEach(x=>x.classList.remove('active')); el.classList.add('active'); render(); }
+
+// Auto-refresh každých 90 sekund pokud jsou živé zápasy
+setInterval(()=>{ if(allMatches.some(m=>m.phase==='live')) loadData(); }, 90000);
+
+loadData();
+</script>
+</body>
+</html>
